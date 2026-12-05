@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Math Blitz - Stage Progression</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0b0f19; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; user-select: none; }
+        
+        .game-container { width: 90%; max-width: 450px; background: #151d30; padding: 25px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #222f4d; text-align: center; position: relative; }
+        
+        /* Stats Header */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-size: 1.1rem; font-weight: bold; color: #8fa3cc; }
+        .score-box { background: #1e2942; padding: 6px 15px; border-radius: 12px; border: 1px solid #2c3b5e; }
+        .stage-badge { background: linear-gradient(135deg, #ffaa00, #ff5500); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+        
+        /* Timer Bar System */
+        .timer-container { width: 100%; height: 12px; background: #1e2942; border-radius: 6px; margin-bottom: 30px; overflow: hidden; border: 1px solid #2c3b5e; }
+        .timer-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #00ffcc, #00aaff); transition: width 0.1s linear; }
+        .timer-text { font-size: 0.9rem; color: #00ffcc; margin-top: 5px; font-weight: bold; }
+
+        /* The Math Question Display */
+        .question-box { font-size: 3rem; font-weight: bold; margin-bottom: 35px; color: #ffffff; text-shadow: 0 0 15px rgba(0,255,204,0.2); letter-spacing: 2px; }
+        
+        /* Grid Layout for Multiple Choice Buttons */
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px; }
+        .btn { background: #1e2942; border: 2px solid #2c3b5e; color: #fff; padding: 18px; font-size: 1.4rem; font-weight: bold; border-radius: 16px; cursor: pointer; transition: all 0.1s ease; -webkit-tap-highlight-color: transparent; }
+        .btn:active { transform: scale(0.96); background: #2c3b5e; border-color: #00ffcc; }
+        
+        /* Screens */
+        .screen { display: none; }
+        .active { display: block; }
+        
+        h1 { font-size: 2.2rem; margin-bottom: 15px; color: #00ffcc; }
+        p { color: #8fa3cc; margin-bottom: 30px; font-size: 1rem; line-height: 1.4; }
+        .start-btn { width: 100%; background: linear-gradient(135deg, #00ffcc, #0088aa); border: none; color: #0b0f19; padding: 18px; font-size: 1.3rem; font-weight: bold; border-radius: 16px; cursor: pointer; box-shadow: 0 5px 15px rgba(0,255,204,0.3); }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        
+        <div id="start-screen" class="screen active">
+            <h1>Math Blitz Pro</h1>
+            <p>Warm up with easy sums, climb through mediums, survive the hard ones, then battle infinite chaos!</p>
+            <button class="start-btn" onclick="startGame()">START BLITZ</button>
+        </div>
+
+        <div id="game-screen" class="screen">
+            <div class="header">
+                <div class="score-box">Score: <span id="score">0</span></div>
+                <div id="stage-text" class="stage-badge">Stage 1</div>
+                <div id="timer-label" class="timer-text">15s</div>
+            </div>
+            
+            <div class="timer-container">
+                <div id="timer-bar" class="timer-bar"></div>
+            </div>
+            
+            <div id="question" class="question-box">0 + 0</div>
+            
+            <div class="options-grid">
+                <button class="btn option-btn" onclick="checkAnswer(this)"></button>
+                <button class="btn option-btn" onclick="checkAnswer(this)"></button>
+                <button class="btn option-btn" onclick="checkAnswer(this)"></button>
+                <button class="btn option-btn" onclick="checkAnswer(this)"></button>
+            </div>
+        </div>
+
+        <div id="gameover-screen" class="screen">
+            <h1>Game Over!</h1>
+            <p>You hit a wall. Final Score:</p>
+            <div class="question-box" id="final-score" style="color: #ff3366; margin-bottom: 20px;">0</div>
+            <button class="start-btn" onclick="startGame()">TRY AGAIN</button>
+        </div>
+
+    </div>
+
+<script>
+    let score = 0;
+    let correctAnswer = 0;
+    let timerInterval = null;
+    let timeLeft = 0;
+    let maxTimeForQuestion = 15;
+    let currentStageName = "Easy Blitz";
+
+    // --- 1. DYNAMIC PROGRESSION & GENERATION BRAIN ---
+    function generateQuestion() {
+        let num1 = 0, num2 = 0;
+        let operation = '';
+        
+        // Decide what mode to run based on current points score
+        let currentMode = 'easy';
+        if (score <= 5) {
+            currentMode = 'easy';
+            currentStageName = "Easy Blitz";
+            document.getElementById('stage-text').style.background = 'linear-gradient(135deg, #00cc99, #0088cc)';
+        } else if (score <= 12) {
+            currentMode = 'medium';
+            currentStageName = "Medium Climb";
+            document.getElementById('stage-text').style.background = 'linear-gradient(135deg, #ffaa00, #d47a00)';
+        } else if (score <= 20) {
+            currentMode = 'hard';
+            currentStageName = "Hardcore Peak";
+            document.getElementById('stage-text').style.background = 'linear-gradient(135deg, #ff3366, #aa0033)';
+        } else {
+            // Stage 4: Chaos Mode! Random selection pool on every round tick
+            currentStageName = "Infinite Chaos";
+            document.getElementById('stage-text').style.background = 'linear-gradient(135deg, #b533ff, #6600cc)';
+            const modes = ['easy', 'medium', 'hard'];
+            currentMode = modes[Math.floor(Math.random() * modes.length)];
+        }
+
+        document.getElementById('stage-text').innerText = currentStageName;
+
+        // --- GENERATE SUM BASED ON MODE ---
+        if (currentMode === 'easy') {
+            // Addition & Subtraction only -> 15 Seconds
+            operation = Math.random() < 0.5 ? '+' : '-';
+            maxTimeForQuestion = 15;
+            
+            if (operation === '+') {
+                num1 = Math.floor(Math.random() * 60) + 10;
+                num2 = Math.floor(Math.random() * 60) + 10;
+                correctAnswer = num1 + num2;
+            } else {
+                num1 = Math.floor(Math.random() * 80) + 20;
+                num2 = Math.floor(Math.random() * (num1 - 10)) + 5;
+                correctAnswer = num1 - num2;
+            }
+        } 
+        else if (currentMode === 'medium') {
+            // Smaller Double Digit Multipliers (e.g., 12 x 18) -> 25 Seconds
+            operation = '×';
+            maxTimeForQuestion = 25;
+            num1 = Math.floor(Math.random() * 10) + 10; // 10 to 19
+            num2 = Math.floor(Math.random() * 10) + 10; // 10 to 19
+            correctAnswer = num1 * num2;
+        } 
+        else if (currentMode === 'hard') {
+            // Giant Double Digit Multipliers (e.g., 28 x 45) -> 40 Seconds
+            operation = '×';
+            maxTimeForQuestion = 40;
+            num1 = Math.floor(Math.random() * 30) + 20; // 20 to 49
+            num2 = Math.floor(Math.random() * 30) + 20; // 20 to 49
+            correctAnswer = num1 * num2;
+        }
+
+        // Output text mapping to viewport elements
+        document.getElementById('question').innerText = `${num1} ${operation} ${num2}`;
+        
+        timeLeft = maxTimeForQuestion;
+        updateTimerUI();
+        startCounter();
+        setupOptions();
+    }
+
+    // --- 2. OPTIONS GENERATOR ---
+    function setupOptions() {
+        const buttons = document.querySelectorAll('.option-btn');
+        const correctIndex = Math.floor(Math.random() * 4);
+        let choices = [];
+
+        while (choices.length < 3) {
+            let offset = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1);
+            if (correctAnswer > 50) offset *= 2; 
+            
+            let fake = correctAnswer + offset;
+            if (fake !== correctAnswer && fake > 0 && !choices.includes(fake)) {
+                choices.push(fake);
+            }
+        }
+
+        choices.splice(correctIndex, 0, correctAnswer);
+
+        buttons.forEach((btn, i) => {
+            btn.innerText = choices[i];
+            btn.style.background = "#1e2942"; 
+        });
+    }
+
+    // --- 3. CHECK USER CHOICE ANSWER ---
+    function checkAnswer(selectedButton) {
+        clearInterval(timerInterval);
+        const userAnswer = parseInt(selectedButton.innerText);
+
+        if (userAnswer === correctAnswer) {
+            score++;
+            document.getElementById('score').innerText = score;
+            generateQuestion(); 
+        } else {
+            gameOver();
+        }
+    }
+
+    // --- 4. GAME TICK TIMERS ---
+    function startCounter() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            timeLeft -= 0.1;
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                gameOver();
+            } else {
+                updateTimerUI();
+            }
+        }, 100);
+    }
+
+    function updateTimerUI() {
+        const percentage = (timeLeft / maxTimeForQuestion) * 100;
+        document.getElementById('timer-bar').style.width = `${percentage}%`;
+        document.getElementById('timer-label').innerText = `${Math.ceil(timeLeft)}s`;
+        
+        if (timeLeft < 4) {
+            document.getElementById('timer-bar').style.background = '#ff3366';
+            document.getElementById('timer-label').style.color = '#ff3366';
+        } else {
+            document.getElementById('timer-bar').style.background = 'linear-gradient(90deg, #00ffcc, #00aaff)';
+            document.getElementById('timer-label').style.color = '#00ffcc';
+        }
+    }
+
+    // --- 5. GAME STATES MANAGER ---
+    function startGame() {
+        score = 0;
+        document.getElementById('score').innerText = score;
+        switchScreen('game-screen');
+        generateQuestion();
+    }
+
+    function gameOver() {
+        clearInterval(timerInterval);
+        document.getElementById('final-score').innerText = score;
+        switchScreen('gameover-screen');
+    }
+
+    function switchScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+</script>
+</body>
+</html>
